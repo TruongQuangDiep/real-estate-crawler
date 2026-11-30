@@ -1627,7 +1627,7 @@ async function syncSaleProProjectMedia(projectDoc, options = {}) {
         $set: {
           image_sync_status: 'FAILED',
           image_sync_error: err.message,
-          image_sync_retries: Math.min(DEFAULT_MAX_RETRIES, Number(unitDoc.image_sync_retries || 0) + 1),
+          image_sync_retries: Math.min(DEFAULT_MAX_RETRIES, Number(lockedProj.image_sync_retries || 0) + 1),
           image_sync_locked_until: null,
           image_sync_lock_owner: null,
         },

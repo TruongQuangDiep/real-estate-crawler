@@ -5,6 +5,7 @@ const Unit = require('../models/Unit');
 const Project = require('../models/Project');
 const { syncSaleProProjectMedia, syncPendingImages } = require('../services/imageStorageService');
 const { withLock } = require('../services/lockService');
+const {isDriveConfigured,getDriveClient}=require('../services/googleDriveService');
 
 async function main() {
   await connectDB();
@@ -14,6 +15,11 @@ async function main() {
   const failedUnits = new Set();
   let projectFailures = 0, processed = 0;
   try {
+    // Check authorization before changing retry counters or claiming project work.
+    const driveConfig=isDriveConfigured();
+    if(!driveConfig.enabled)throw new Error(driveConfig.reason);
+    const root=await getDriveClient().files.get({fileId:driveConfig.rootId,fields:'id,capabilities(canAddChildren)',supportsAllDrives:true});
+    if(root.data.capabilities?.canAddChildren===false)throw new Error('Tài khoản Drive chưa có quyền thêm file vào thư mục gốc.');
     // Explicit retry is reset only once, not on every batch.
     if (args.includes('--retry-failed')) await Unit.updateMany(
       {image_sync_status:{$in:['FAILED','PARTIAL']}, image_sync_retries:{$gte:3}},
@@ -29,6 +35,7 @@ async function main() {
       for (const project of projects) {
         if (stopping || lockStatus.isLost) throw new Error('Project synchronization interrupted or lock lost');
         const result = await syncSaleProProjectMedia(project);
+        if(/invalid_grant/i.test(result?.error||''))throw new Error('invalid_grant: Cần đăng nhập lại Google Drive bằng npm run drive:auth trước khi đồng bộ tiếp.');
         if (!['SUCCESS','NO_IMAGE'].includes(result?.status)) projectFailures++;
       }
     }, {ttlMs:30*60000});
@@ -55,5 +62,8 @@ async function main() {
     else if (projectFailures || failedUnits.size) process.exitCode = 2;
   } finally { await mongoose.disconnect(); }
 }
-if (require.main === module) main().catch(async error => {console.error(error.message);process.exitCode=1;await mongoose.disconnect();});
+if (require.main === module) main().catch(async error => {
+  console.error(/invalid_grant/i.test(error.message)?'Google Drive từ chối token (invalid_grant). Chạy npm run drive:auth, đăng nhập và cấp quyền lại, rồi chạy lại npm run sync:all.':error.message);
+  process.exitCode=1;await mongoose.disconnect();
+});
 module.exports={main};

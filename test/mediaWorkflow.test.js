@@ -5,10 +5,10 @@ const {isDocumentUrl}=require('../src/services/fileFormats');
 // External APIs are mocked. No requests, uploads or company data changes occur.
 const drive=require('../src/services/googleDriveService');
 const axios=require('axios');
-let uploads=[],csv='a,b\n1,2\n';
+let uploads=[],csv='a,b\n1,2\n',failProjectAuth=false;
 drive.isDriveConfigured=()=>({enabled:true});
 drive.verifyDriveItemExists=async()=>true;
-drive.ensureFolderPath=async()=>({id:'test-folder',webViewLink:'https://drive.google.com/drive/folders/test-folder'});
+drive.ensureFolderPath=async()=>{if(failProjectAuth)throw new Error('invalid_grant');return {id:'test-folder',webViewLink:'https://drive.google.com/drive/folders/test-folder'};};
 drive.uploadFile=async file=>{uploads.push(file);return {id:`saved-${uploads.length}`,webViewLink:`https://drive.google.com/file/d/saved-${uploads.length}/view`,size:file.buffer.length};};
 drive.getDriveClient=()=>({files:{
   list:async p=>{if(p.q.includes('blocked-folder'))throw new Error('403 test access denied');return {data:{files:[]}};},
@@ -38,6 +38,16 @@ async function main(){
   await mongoose.connect(`mongodb://127.0.0.1:27017/${dbName}`,{serverSelectionTimeoutMS:5000});
   assert.equal(mongoose.connection.name,dbName);
   try{
+    const Project=require('../src/models/Project');
+    const project=await Project.create({source:'salepro',project_id:99999,project_name:'AUTH_FAILURE_TEST',image_sync_retries:1,drive_folder_url:'https://drive.google.com/drive/folders/retained'});
+    failProjectAuth=true;
+    const authFailure=await require('../src/services/imageStorageService').syncSaleProProjectMedia(project);
+    failProjectAuth=false;
+    assert.equal(authFailure.status,'FAILED');assert.equal(authFailure.error,'invalid_grant');
+    const failedProject=await Project.findById(project._id).lean();
+    assert.equal(failedProject.image_sync_retries,2);assert.equal(failedProject.image_sync_error,'invalid_grant');
+    assert.equal(failedProject.image_sync_lock_owner,null);assert.equal(failedProject.image_sync_locked_until,null);
+    assert.equal(failedProject.drive_folder_url,'https://drive.google.com/drive/folders/retained');
     const make=(code,extra)=>Unit.create({source:'hisale',project_name:'MEDIA_TEST',unit_code:code,image_sync_status:'NO_IMAGE',...extra});
     const a=await make('CSV',{document_urls:['https://static.hisale.vn/test/data.csv']});
     const b=await make('PNG',{image_urls:['https://static.hisale.vn/test/photo.png']});
