@@ -423,6 +423,24 @@ Xuất báo cáo hiện tại bằng `npm run export:excel`. File được lưu 
 
 ## Cách đếm căn trong Excel
 
+### Cập nhật báo cáo hằng ngày
+
+Chạy `npm run report:refresh`: cào bằng `--refresh` (ghi căn mới và biến động, không gửi mail),
+khôi phục URL từ ID Drive đã lưu, rồi xuất Excel. Nếu cào lỗi hoặc PARTIAL, tiến trình dừng
+trước khi xuất. Chỉ chạy một phiên cào tại một thời điểm, tránh mở đồng thời CLI và scheduler.
+Lệnh không đồng bộ nội dung Drive. Khi cần sao lưu file mới, chạy `npm run sync:all`,
+`npm run documents:sync -- --refresh --retry-failed`, rồi `npm run export:excel` để cập nhật
+link/trạng thái sao lưu trong báo cáo. File nguồn không có quyền hoặc đã bị xóa có thể vẫn lỗi.
+
+Sheet chi tiết là bản tích lũy tại thời điểm xuất. `Bien_dong_quy_can` là sự kiện trong
+7 x 24 giờ trước lúc xuất, so với giá trị đã lưu trước lần cập nhật. Cột K chỉ loại giá ở
+F/G, J ghi nội dung trước/sau, L liệt kê trường thay đổi. Từ bản mở rộng 30/11/2026,
+lần cào sau ghi thêm diện tích, hướng, tòa/tầng, trục, mặt tiền, quỹ và danh sách URL nguồn
+đã lưu; không khôi phục lịch sử các trường chưa theo dõi trước đó. Đổi nội dung file tại
+cùng URL không phải sự kiện đổi link; không lưu mọi trường raw_data hoặc metadata tải Drive.
+Không thể bảo đảm đầy đủ nguồn chỉ dựa vào exit code thành công: vẫn cần xem phạm vi,
+thời điểm quét và đối chiếu với quyền truy cập trên sàn.
+
 Sheet `Can_nghi_trung` đối chiếu tên dự án theo từ đầy đủ (bỏ dấu, không phân biệt thứ tự từ)
 và mã căn giữ dấu phân cách. Giữ nguyên các số/phân kỳ, không tự ghép tên gần giống hoặc
 mã khác tiền tố. So thêm tòa, tầng, phân khúc, diện tích và ghi rõ khác biệt/thiếu bằng chứng.

@@ -84,6 +84,25 @@ async function main() {
     const final=await Model.findOne(filter).lean();
     const summary=summarize(movementRows([final],new Date(0),new Date(Date.now()+2000)));
     assert.equal(summary.removed,1);assert.equal(summary.relisted,1);assert.equal(summary.priceChanged,1);
+    const metadata=ops(120,'Đã bán');metadata[0].updateOne.update.$set.direction='Đông';
+    metadata[0].updateOne.update.$set.area_land=60;
+    metadata[0].updateOne.update.$set.image_urls=['https://example.com/b.jpg','https://example.com/a.jpg'];
+    await trackedBulkWrite(Model,metadata);
+    const changed=await Model.findOne(filter).lean(),last=changed.change_history.at(-1);
+    assert.equal(last.changes.direction.after,'Đông');assert.equal(last.changes.area_land.after,60);
+    assert.ok(last.changes.image_urls);
+    const information=movementRows([changed],new Date(last.at),new Date(Date.now()+2000)).find(r=>r.changed_fields.includes('Hướng'));
+    assert.equal(information.price_changed,false);assert.equal(information.kind,'Cập nhật thông tin');
+    assert.match(information.detail,/Hướng: .*Đông/);
+    const unchanged=ops(120,'Đã bán');
+    unchanged[0].updateOne.update.$set.image_urls=['https://example.com/a.jpg','https://example.com/b.jpg','https://example.com/a.jpg'];
+    await trackedBulkWrite(Model,unchanged);
+    assert.equal((await Model.findOne(filter)).change_history.length,changed.change_history.length);
+    const tts=ops(120,'Đã bán');tts[0].updateOne.update.$set.price_tts=110;
+    await trackedBulkWrite(Model,tts);
+    const latest=await Model.findOne(filter).lean();
+    const ttsRow=movementRows([latest],new Date(0),new Date(Date.now()+2000)).find(r=>r.price_field==='Giá thanh toán sớm');
+    assert.equal(ttsRow.new_price,110);assert.equal(ttsRow.price_changed,true);
   } finally {await Model.collection.drop();await conn.close();}
   console.log('Report requirements: source semantics, full projects, workbook filters, timezone and persisted history passed.');
 }

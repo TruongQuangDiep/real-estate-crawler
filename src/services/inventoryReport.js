@@ -1,4 +1,10 @@
 const Unit = require('../models/Unit');
+const {priceFields,fieldLabels}=require('./inventoryHistory');
+
+function changeDetail(delta) {
+  const format = value => typeof value==='number' ? value.toLocaleString('vi-VN',{maximumFractionDigits:8}) : value===''||value==null?'(trống)':String(value);
+  return Object.entries(delta).map(([k,v])=>`${fieldLabels[k]||k}: ${format(v.before)} → ${format(v.after)}`).join('\n');
+}
 
 function observationState(unit) {
   if (unit.listing_state === 'missing') return 'missing';
@@ -35,12 +41,17 @@ function movementRows(units, start, end) {
     if (at < start || at >= end || event.kind === 'BASELINE') continue;
     const delta = event.changes || {};
     const sold = delta.status && /đã bán|^sold$/i.test(delta.status.after);
-    const price = Object.keys(delta).some(k => !['status', 'listing_state'].includes(k));
+    const priceKey = priceFields.find(k=>delta[k]);
+    const price = Boolean(priceKey);
+    const info = Object.keys(delta).some(k=>!priceFields.includes(k) && !['status','listing_state'].includes(k));
     result.push({ source: u.source, project_name: u.project_name, unit_code: u.unit_code, at,
-      kind: event.kind === 'NEW' ? 'Căn mới ghi nhận' : delta.listing_state ? (delta.listing_state.after === 'missing' ? 'Chưa thấy lại trong phạm vi đã quét' : 'Xuất hiện lại') : sold ? 'Chuyển sang đã bán' : price ? 'Đổi giá' : 'Đổi trạng thái',
-      old_price: delta.price?.before ?? '', new_price: delta.price?.after ?? '',
+      kind: event.kind === 'NEW' ? 'Căn mới ghi nhận' : delta.listing_state ? (delta.listing_state.after === 'missing' ? 'Chưa thấy lại trong phạm vi đã quét' : 'Xuất hiện lại') : sold ? 'Chuyển sang đã bán' : price && info ? 'Đổi giá và thông tin' : price ? 'Đổi giá' : info ? 'Cập nhật thông tin' : 'Đổi trạng thái',
+      old_price: priceKey ? delta[priceKey].before : '', new_price: priceKey ? delta[priceKey].after : event.kind==='NEW' ? event.current?.price ?? '' : '',
       old_status: delta.status?.before ?? '', new_status: delta.status?.after ?? '',
-      detail: JSON.stringify(delta), price_changed: price, sold: Boolean(sold), is_new: event.kind === 'NEW',
+      detail: event.kind==='NEW' ? 'Lần đầu hệ thống ghi nhận căn trong CSDL; không đồng nghĩa căn vừa được mở bán trên sàn.' : changeDetail(delta),
+      price_field: priceKey ? fieldLabels[priceKey] : event.kind==='NEW' ? fieldLabels.price : '',
+      changed_fields:Object.keys(delta).map(k=>fieldLabels[k]||k).join(', '),
+      price_changed: price, sold: Boolean(sold), is_new: event.kind === 'NEW',
       removed: delta.listing_state?.after === 'missing', relisted: delta.listing_state?.after === 'active' });
   }
   return result.sort((a, b) => b.at - a.at);
@@ -71,11 +82,15 @@ async function addMovementSheets(workbook, units = [], supplied) {
     ['Thời điểm (giờ Việt Nam)', 'at', 25], ['Nguồn', 'source', 14], ['Dự án', 'project_name', 40], ['Mã căn', 'unit_code', 24],
     ['Biến động', 'kind', 25], ['Giá cũ (VNĐ)', 'old_price', 24], ['Giá mới (VNĐ)', 'new_price', 24],
     ['Trạng thái cũ', 'old_status', 20], ['Trạng thái mới', 'new_status', 20], ['Chi tiết thay đổi', 'detail', 65],
+    ['Loại giá tại cột F/G', 'price_field', 26], ['Các trường thay đổi', 'changed_fields', 55],
   ].map(([header,key,width]) => ({header,key,width}));
-  for (const row of rows) ws.addRow({ ...row, at: new Date(new Date(row.at).getTime() + 7 * 3600000) });
+  for (const row of rows) {
+    const added=ws.addRow({ ...row, at: new Date(new Date(row.at).getTime() + 7 * 3600000) });
+    added.height=60;added.alignment={wrapText:true,vertical:'middle'};
+  }
   ws.getColumn('at').numFmt = 'dd/mm/yyyy hh:mm:ss';
   ws.getColumn('old_price').numFmt = ws.getColumn('new_price').numFmt = '#,##0';
-  ws.autoFilter = `A1:J${Math.max(1, ws.rowCount)}`;
+  ws.autoFilter = `A1:L${Math.max(1, ws.rowCount)}`;
   ws.views = [{state:'frozen',ySplit:1}];
   const notes = workbook.addWorksheet('Huong_dan_du_lieu');
   notes.columns = [{width:34},{width:110}];
@@ -83,6 +98,7 @@ async function addMovementSheets(workbook, units = [], supplied) {
   notes.addRow(['Khoảng báo cáo biến động', `${new Date(start).toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'})} đến ${new Date(end).toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'})} (không gồm mốc cuối)`]);
   notes.addRow(['Căn mới / đổi giá / đã bán', `${summary.newUnits} / ${summary.priceChanged} / ${summary.sold} căn quan sát được. Rời rổ đã quét: ${summary.removed}; xuất hiện lại: ${summary.relisted}.`]);
   notes.addRow(['Phạm vi lịch sử', movementNotice(data)]);
+  notes.addRow(['Thông tin và link thay đổi', 'Từ bản mở rộng lịch sử ngày 30/11/2026, lần cào tiếp theo so thêm diện tích, hướng, tòa/tầng, trục, mặt tiền, quỹ và danh sách link nguồn đã lưu. Không khôi phục được thay đổi quá khứ của trường trước đây chưa theo dõi. Cùng URL nhưng nội dung file thay đổi không tạo sự kiện đổi link. Cột K cho biết loại giá ở F/G; J liệt kê các thay đổi trước/sau.']);
   notes.addRow(['Ô trống và dấu -', 'Ô trống: không áp dụng/không có thuộc tính trong dữ liệu nguồn. Dấu -: thuộc tính có nhưng thiếu giá trị. Quỹ chưa xác định dùng - để tránh tự gán Yes/No.']);
   notes.addRow(['Giá và đơn giá', 'Lấy từ trường dữ liệu nguồn, không suy ra đơn giá bằng tổng giá chia diện tích. HiSale/SalePro cao tầng có mục TTTĐ trên giao diện; chưa có số thì dùng -. Các trường ngoài dữ liệu API có thể cần kiểm tra bổ sung.']);
   notes.addRow(['Danh sách dự án', 'Bao gồm danh mục Project và dự án có căn chưa khớp danh mục. Số căn là số bản ghi đang lưu, không bảo đảm tồn kho thời gian thực. Dự án 0 bản ghi không mặc định là hết hàng. Không gộp dự án giữa các sàn.']);
