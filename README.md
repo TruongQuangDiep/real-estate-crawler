@@ -425,6 +425,21 @@ Xuất báo cáo hiện tại bằng `npm run export:excel`. File được lưu 
 
 ### Xuất từng sheet thành CSV
 
+Nếu CSV quá nhiều nội dung cho Notebook, chạy:
+
+```powershell
+python src/scripts/split_csv_notebook.py
+```
+
+Mặc định dùng thư mục CSV của báo cáo 27/11/2026 đã xuất ở bước dưới. Có thể truyền
+thư mục CSV khác làm tham số đầu. Script giữ 5 CSV nhỏ, chia các file 02/07/08/09 thành
+các phần có tiêu đề lặp lại, tối đa 100.000 từ ước lượng, 1 triệu ký tự và 4.000 dòng dữ liệu.
+Không chia đôi một nhóm nghi trùng. Đối chiếu hash toàn bộ giá trị/thứ tự dòng trước và
+sau chia, giữ UTF-8 BOM. ZIP nằm cạnh thư mục `<thư mục CSV>_notebook`.
+Giải nén và tải từng CSV, không tải ZIP. Xóa 4 nguồn lỗi và thay bằng các file `*_part_*.csv`;
+không cần tải lại 5 nguồn đã thành công. Đây là ngưỡng chia cục bộ, không phải bộ đếm của Google;
+cần tải thử để xác nhận. Dùng `--output` chọn thư mục mới nếu đã xuất trước đó.
+
 ```powershell
 python -m pip install -r requirements-csv.txt
 python src/scripts/export_sheets_csv.py "reports/Bao_cao_so_lieu_quy_can_2026-11-27_can_nghi_trung.xlsx" --zip
