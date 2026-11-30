@@ -425,6 +425,20 @@ Xuất báo cáo hiện tại bằng `npm run export:excel`. File được lưu 
 
 ### Xuất từng sheet thành CSV
 
+Nếu các phần CSV vẫn lỗi trong Notebook, có thể tạo một bộ đầy đủ dùng định dạng hỗn hợp:
+
+```powershell
+python src/scripts/build_notebook_package.py
+```
+
+Giữ 5 CSV nhỏ và các phần CSV nghi trùng; chuyển bảng 02/08/09 thành các phần TXT có
+danh sách tên cột và các dòng JSON theo đúng thứ tự cột. TXT giữ đủ mọi giá trị, không phải
+tóm tắt, tối đa 450.000 ký tự/70.000 từ ước lượng/2.000 dòng mỗi phần. Đối chiếu hash
+toàn bộ dòng trước/sau. ZIP có thư mục `NGUON_TAI_LEN` chỉ chứa nguồn dữ liệu; hướng dẫn
+và manifest ở ngoài thư mục đó. Tạo notebook mới và tải riêng nội dung `NGUON_TAI_LEN`
+theo từng đợt 5–10 file. Bộ này tối đa 100 nguồn, cần gói có đủ hạn mức; không khẳng định
+Google tiếp nhận thành công trước khi tải thực tế. Dùng `--output` đổi đường dẫn nếu đã xuất.
+
 Nếu CSV quá nhiều nội dung cho Notebook, chạy:
 
 ```powershell
