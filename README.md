@@ -423,6 +423,23 @@ Xuất báo cáo hiện tại bằng `npm run export:excel`. File được lưu 
 
 ## Cách đếm căn trong Excel
 
+### Xuất từng sheet thành CSV
+
+```powershell
+python -m pip install -r requirements-csv.txt
+python src/scripts/export_sheets_csv.py "reports/Bao_cao_so_lieu_quy_can_2026-11-27_can_nghi_trung.xlsx" --zip
+```
+
+Mỗi sheet là một CSV riêng trong thư mục `<tên Excel>_csv`, kèm ZIP để gửi và
+`manifest.json` ghi tên sheet/số dòng/số cột. UTF-8 BOM, dấu phân cách phẩy, trích dẫn đúng
+ô có dấu phẩy hoặc xuống dòng. CSV giữ giá trị, không giữ màu/merge/filter/độ rộng cột;
+ngày giờ ghi ISO và không đổi múi giờ. Hàng tiêu đề ở nguyên vị trí trong sheet gốc.
+URL văn bản giữ nguyên, không thay bằng nhãn. Nếu Excel tự chuyển mã có số 0 đầu hoặc
+chuỗi giống ngày, nhập CSV qua Data > From Text/CSV và đặt cột mã thành Text.
+Công thức dùng kết quả đã lưu; thiếu kết quả thì dừng và yêu cầu mở Excel tính lại/lưu.
+Dùng `--output "reports/thu_muc_khac"` để đổi thư mục, `--overwrite` để thay các file CSV
+cùng tên của lần xuất trước. Không chỉnh sửa file XLSX gốc.
+
 ### Cập nhật báo cáo hằng ngày
 
 Chạy `npm run report:refresh`: cào bằng `--refresh` (ghi căn mới và biến động, không gửi mail),
