@@ -42,7 +42,9 @@
     "test:media": "node test/mediaWorkflow.test.js",
     "test:duplicates": "node test/duplicateCandidates.test.js",
     "report:refresh": "node src/scripts/refreshReport.js",
-    "test:refresh-report": "node test/refreshReport.test.js"
+    "test:refresh-report": "node test/refreshReport.test.js",
+    "export:dedup-reviewed": "node --expose-gc src/scripts/exportReviewedDedup.js",
+    "test:dedup-reviewed": "node test/reviewedDedup.test.js"
   },
   "dependencies": {
     "@google-cloud/local-auth": "^3.0.1",

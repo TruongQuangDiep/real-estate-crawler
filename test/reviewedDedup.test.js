@@ -1,0 +1,18 @@
+const assert=require('assert/strict');
+const {deduplicate,pair}=require('../src/services/reviewedDedup');
+const r=(row,extra={})=>({row,project:'Dự án 1',code:'ND11-59',land:60,build:180,building:'',floor:'',axis:'',manual:'',strike:false,score:10,observed:true,...extra});
+assert.equal(deduplicate([r(1),r(2)]).length,1);
+assert.equal(deduplicate([r(1),r(2,{project:'Dự án 2'})]).length,2);
+assert.equal(deduplicate([r(1),r(2,{code:'ND1-159'})]).length,2);
+assert.equal(deduplicate([r(1),r(2,{land:80})]).length,2);
+assert.equal(deduplicate([r(1,{building:'A'}),r(2,{building:'B'})]).length,2);
+assert.equal(pair(r(1,{floor:'05'}),r(2,{floor:'5'})).ok,true);
+assert.equal(pair(r(1,{land:0,build:0}),r(2,{land:0,build:0})).ok,false);
+assert.equal(deduplicate([r(1,{manual:'yes',score:1}),r(2,{score:100})])[0].representative.row,1);
+assert.equal(deduplicate([r(1,{manual:'yes'}),r(2,{manual:'yes'})]).length,2);
+assert.equal(deduplicate([r(1,{manual:'no',score:1000}),r(2)])[0].representative.row,2);
+assert.equal(deduplicate([r(1,{strike:true,score:1000}),r(2)])[0].representative.row,2);
+assert.equal(deduplicate([r(1,{manual:'no'})])[0].representative,null);
+const chain=deduplicate([r(1,{land:60,build:0}),r(2,{land:60.1,build:0}),r(3,{land:60.2,build:0})]);
+assert.equal(chain.length,2,'Pairwise checks must not merge through an area-tolerance bridge');
+console.log('Reviewed dedup: project/code separation, physical conflicts, Yes/No/strike priorities, no orphan loss in audit, and no transitive bridging passed.');

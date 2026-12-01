@@ -423,6 +423,26 @@ Xuất báo cáo hiện tại bằng `npm run export:excel`. File được lưu 
 
 ## Cách đếm căn trong Excel
 
+### Lọc trùng từ file sếp đã duyệt mẫu
+
+```powershell
+npm run export:dedup-reviewed -- "C:/Users/User/Downloads/Bao_cao_so_lieu_quy_can_2026-11-27.xlsx" "reports/Bao_cao_loc_trung_moi.xlsx"
+```
+
+Đọc bảng `Chi_tiet_quy_can` có cột `Giữ lại(yes)/bỏ(no)`: ưu tiên mọi dòng Yes;
+No/gạch không được chọn đại diện. Những dòng bị loại vẫn có nguyên dữ liệu trong
+`Nguon_doi_chieu`. Dòng chưa được duyệt chỉ gộp khi cùng dự án/mã và có diện tích chung
+khớp trong ngưỡng, không mâu thuẫn tòa/tầng/trục/phân khúc; kiểm tra mọi cặp, không ghép
+bắc cầu. Tên trên tổng hợp được áp dụng khi STT trong sàn và số căn khớp danh mục ẩn.
+
+`Quy_can_da_loc` giữ đại diện, ghi nguồn, các dòng gốc và mọi link. Chỉ bổ sung ô thiếu
+từ các nguồn còn được giữ khi có một giá trị thống nhất; không đè giá đã có hay dùng dòng
+No/gạch để tự bổ sung. Giá và thông tin khác nhau vẫn lưu theo nguồn tại `Nguon_doi_chieu`;
+`Can_xac_minh` giữ các trường hợp thiếu bằng chứng hoặc có khác biệt cần kiểm tra.
+`Bo_sung_thong_tin` truy nguồn từng giá trị điền thêm. Kết quả là lọc theo tiêu chí, chưa
+xác nhận mọi dòng là căn duy nhất thực tế. Không cào mới, không sửa CSDL/file gốc.
+File đích phải chưa tồn tại. Kiểm thử: `npm run test:dedup-reviewed`.
+
 ### Xuất từng sheet thành CSV
 
 Nếu các phần CSV vẫn lỗi trong Notebook, có thể tạo một bộ đầy đủ dùng định dạng hỗn hợp:
